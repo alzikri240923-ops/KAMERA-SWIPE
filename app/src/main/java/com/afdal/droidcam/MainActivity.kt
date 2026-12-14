@@ -31,11 +31,11 @@ import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
 
-    private val bg = Color.rgb(8, 13, 10)
-    private val panel = Color.rgb(19, 27, 22)
-    private val green = Color.rgb(57, 245, 107)
+    private val bg = Color.rgb(11, 18, 32)
+    private val panel = Color.rgb(17, 29, 48)
+    private val accentBlue = Color.rgb(59, 130, 246)
     private val white = Color.WHITE
-    private val muted = Color.rgb(155, 174, 160)
+    private val muted = Color.rgb(148, 163, 184)
 
     private lateinit var previewView: PreviewView
     private lateinit var statusText: TextView
@@ -77,7 +77,8 @@ class MainActivity : ComponentActivity() {
             text = value
             textSize = size
             setTextColor(color)
-            if (bold) setTypeface(null, Typeface.BOLD)
+            includeFontPadding = false
+            if (bold) setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
         }
     }
 
@@ -90,12 +91,20 @@ class MainActivity : ComponentActivity() {
             text = value
             textSize = 13f
             isAllCaps = false
-            setTextColor(if (primary) Color.BLACK else green)
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            letterSpacing = 0.01f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            minWidth = 0
+            setTextColor(if (primary) Color.WHITE else accentBlue)
             background = rounded(
-                if (primary) green else Color.rgb(29, 43, 33),
-                14
+                if (primary) accentBlue else Color.rgb(30, 43, 64),
+                12
             )
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            elevation = dp(1).toFloat()
+            setPadding(dp(12), dp(10), dp(12), dp(10))
             setOnClickListener { action() }
         }
     }
@@ -103,8 +112,10 @@ class MainActivity : ComponentActivity() {
     private fun makeCard(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(panel, 20)
-            setPadding(dp(16), dp(15), dp(16), dp(15))
+            background = rounded(panel, 16).apply {
+                setStroke(dp(1), Color.rgb(35, 52, 76))
+            }
+            setPadding(dp(17), dp(16), dp(17), dp(16))
         }
     }
 
@@ -154,9 +165,9 @@ class MainActivity : ComponentActivity() {
         val logo = TextView(this).apply {
             text = "◉"
             textSize = 29f
-            setTextColor(green)
+            setTextColor(accentBlue)
             gravity = Gravity.CENTER
-            background = rounded(Color.rgb(20, 53, 31), 15)
+            background = rounded(Color.rgb(30, 58, 95), 15)
         }
         header.addView(
             logo,
@@ -168,16 +179,15 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(12), 0, 0, 0)
         }
         brand.addView(makeText("DROIDCAM", 22f, white, true))
-        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        val subtitle = makeText(
+            "WIRELESS CAMERA FOR DESKTOP",
+            10f,
+            muted
+        )
+        subtitle.setPadding(0, dp(4), 0, 0)
+        brand.addView(subtitle)
 
-        val pro = TextView(this).apply {
-            text = "PRO"
-            textSize = 11f
-            setTextColor(green)
-            setPadding(dp(12), dp(7), dp(12), dp(7))
-            background = rounded(Color.rgb(22, 55, 33), 20)
-        }
-        header.addView(pro)
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(header)
 
         addSpace(root, 22)
@@ -186,11 +196,11 @@ class MainActivity : ComponentActivity() {
         val connection = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = rounded(Color.rgb(18, 37, 25), 14)
+            background = rounded(Color.rgb(21, 38, 61), 14)
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
 
-        connection.addView(makeText("●", 13f, green, true))
+        connection.addView(makeText("●", 13f, accentBlue, true))
         val connectionLabel = makeText(
             "  LOCAL CAMERA SYSTEM",
             12f,
@@ -202,7 +212,7 @@ class MainActivity : ComponentActivity() {
             View(this),
             LinearLayout.LayoutParams(0, 1, 1f)
         )
-        connection.addView(makeText("READY", 11f, green, true))
+        connection.addView(makeText("READY", 11f, accentBlue, true))
         root.addView(connection)
 
         addSpace(root, 18)
@@ -217,12 +227,12 @@ class MainActivity : ComponentActivity() {
             makeText("LIVE PREVIEW", 13f, white, true),
             LinearLayout.LayoutParams(0, -2, 1f)
         )
-        previewHeader.addView(makeText("● CAMERA", 11f, green, true))
+        previewHeader.addView(makeText("● CAMERA", 11f, accentBlue, true))
         previewCard.addView(previewHeader)
         addSpace(previewCard, 13)
 
         val previewFrame = FrameLayout(this).apply {
-            background = rounded(Color.BLACK, 16)
+            background = rounded(Color.rgb(5, 10, 20), 16)
             clipToOutline = true
         }
 
@@ -240,11 +250,12 @@ class MainActivity : ComponentActivity() {
         )
 
         val previewTag = TextView(this).apply {
-            text = "  LIVE  "
+            text = " LIVE "
             textSize = 10f
-            setTextColor(Color.BLACK)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.WHITE)
             setPadding(dp(8), dp(5), dp(8), dp(5))
-            background = rounded(green, 20)
+            background = rounded(accentBlue, 20)
         }
 
         previewFrame.addView(
@@ -262,12 +273,12 @@ class MainActivity : ComponentActivity() {
             previewFrame,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(235)
+                dp(250)
             )
         )
 
         addSpace(previewCard, 12)
-        statusText = makeText("Menyiapkan kamera...", 12f, muted)
+        statusText = makeText("Menyiapkan kamera...", 13f, muted)
         previewCard.addView(statusText)
 
         addCard(root, previewCard, 14)
@@ -284,7 +295,7 @@ class MainActivity : ComponentActivity() {
 
         actionRow.addView(
             switchButton,
-            LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+            LinearLayout.LayoutParams(0, dp(52), 0.85f).apply {
                 rightMargin = dp(6)
             }
         )
@@ -299,7 +310,7 @@ class MainActivity : ComponentActivity() {
 
         actionRow.addView(
             streamButton,
-            LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+            LinearLayout.LayoutParams(0, dp(52), 1.15f).apply {
                 leftMargin = dp(6)
             }
         )
@@ -309,7 +320,7 @@ class MainActivity : ComponentActivity() {
 
         // CAMERA INFORMATION
         val infoCard = makeCard()
-        infoCard.addView(makeText("CAMERA INFORMATION", 12f, green, true))
+        infoCard.addView(makeText("CAMERA INFORMATION", 12f, accentBlue, true))
         addSpace(infoCard, 13)
 
         val infoRow = LinearLayout(this).apply {
@@ -319,7 +330,7 @@ class MainActivity : ComponentActivity() {
         fun infoTile(title: String, value: String): LinearLayout {
             return LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = rounded(Color.rgb(29, 40, 32), 13)
+                background = rounded(Color.rgb(28, 43, 64), 13)
                 setPadding(dp(11), dp(12), dp(8), dp(12))
                 addView(makeText(title, 10f, muted, true))
                 addView(makeText(value, 15f, white, true))
@@ -344,7 +355,7 @@ class MainActivity : ComponentActivity() {
 
         // CONNECTION ADDRESS
         val networkCard = makeCard()
-        networkCard.addView(makeText("LAPTOP CONNECTION", 12f, green, true))
+        networkCard.addView(makeText("LAPTOP CONNECTION", 12f, accentBlue, true))
         addSpace(networkCard, 8)
         addressText = makeText(
             "Alamat kamera: belum aktif",
@@ -360,7 +371,7 @@ class MainActivity : ComponentActivity() {
 
         // USER GUIDE
         val guideCard = makeCard()
-        guideCard.addView(makeText("PANDUAN PENGGUNAAN", 13f, green, true))
+        guideCard.addView(makeText("PANDUAN PENGGUNAAN", 13f, accentBlue, true))
         addSpace(guideCard, 8)
         guideCard.addView(
             makeText(
@@ -525,7 +536,7 @@ Developer Afdal 2026
             )
 
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setTextColor(green)
+                .setTextColor(accentBlue)
 
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 .isAllCaps = true
