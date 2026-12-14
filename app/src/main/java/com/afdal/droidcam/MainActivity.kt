@@ -26,6 +26,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import java.util.UUID
 import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
     private var useFrontCamera = false
     private var streaming = false
     private var server: MjpegServer? = null
+    private var streamToken: String? = null
 
     private val cameraExecutor = Executors.newSingleThreadExecutor()
 
@@ -585,14 +587,20 @@ Developer Afdal 2026
 
     private fun startStreaming() {
         try {
-            val newServer = MjpegServer(8080)
+            val token = UUID.randomUUID().toString().replace("-", "")
+            val newServer = MjpegServer(
+                port = 8080,
+                accessToken = token
+            )
+
             newServer.start()
             server = newServer
+            streamToken = token
             streaming = true
 
             val ip = getLocalIpAddress()
-            addressText.text = "http://$ip:8080"
-            statusText.text = "Streaming lokal aktif"
+            addressText.text = "http://$ip:8080/?token=$token"
+            statusText.text = "Streaming lokal aktif • Akses terlindungi"
             streamButton.text = "■  HENTIKAN STREAM"
         } catch (e: Exception) {
             statusText.text = "Gagal memulai: ${e.message}"
@@ -603,6 +611,7 @@ Developer Afdal 2026
         streaming = false
         server?.stop()
         server = null
+        streamToken = null
 
         if (::addressText.isInitialized) {
             addressText.text = "Alamat kamera: belum aktif"

@@ -1,19 +1,29 @@
 package com.afdal.droidcam
 
 import java.io.BufferedOutputStream
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.net.InetSocketAddress
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.util.concurrent.Executors
+import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 class MjpegServer(
-    private val port: Int = 8080
+    private val port: Int = 8080,
+    private val accessToken: String
 ) {
     private val running = AtomicBoolean(false)
     private val frameVersion = AtomicLong(0)
-    private val clients = Executors.newCachedThreadPool()
+    private val clients = Executors.newFixedThreadPool(2)
+    private val permits = Semaphore(2)
+    private val clientSockets = java.util.Collections.synchronizedSet(
+        mutableSetOf<Socket>()
+    )
 
     @Volatile
     private var serverSocket: ServerSocket? = null
@@ -33,42 +43,99 @@ class MjpegServer(
 
                 while (running.get()) {
                     val client = socket.accept()
-                    clients.execute { handleClient(client) }
+
+                    if (!permits.tryAcquire()) {
+                        client.close()
+                        continue
+                    }
+
+                    clientSockets.add(client)
+                    clients.execute {
+                        try {
+                            handleClient(client)
+                        } finally {
+                            clientSockets.remove(client)
+                            permits.release()
+                        }
+                    }
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 if (running.get()) stop()
             }
-        }.start()
+        }.apply {
+            name = "DroidCam-MJPEG"
+            isDaemon = true
+            start()
+        }
     }
 
     fun publishFrame(jpeg: ByteArray) {
+        if (!running.get()) return
         latestFrame = jpeg
         frameVersion.incrementAndGet()
     }
 
-    private fun handleClient(socket: Socket) {
-        socket.use { client ->
-            try {
-                client.soTimeout = 10000
-                val input = client.getInputStream()
-                val request = ByteArray(2048)
-                input.read(request)
+    private fun respondUnauthorized(output: BufferedOutputStream) {
+        output.write(
+            ("HTTP/1.1 401 Unauthorized\r\n" +
+             "Content-Length: 0\r\n" +
+             "Connection: close\r\n\r\n").toByteArray()
+        )
+        output.flush()
+    }
 
-                val output = BufferedOutputStream(client.getOutputStream())
+    private fun handleClient(client: Socket) {
+        client.use { socket ->
+            try {
+                socket.soTimeout = 5000
+
+                val reader = BufferedReader(
+                    InputStreamReader(
+                        socket.getInputStream(),
+                        StandardCharsets.US_ASCII
+                    )
+                )
+
+                val requestLine = reader.readLine() ?: return
+                val parts = requestLine.split(" ")
+
+                if (parts.size != 3 || parts[0] != "GET") return
+
+                val expected = "/?token=$accessToken"
+                val supplied = parts[1]
+
+                val valid = MessageDigest.isEqual(
+                    supplied.toByteArray(StandardCharsets.UTF_8),
+                    expected.toByteArray(StandardCharsets.UTF_8)
+                )
+
+                if (!valid) {
+                    respondUnauthorized(
+                        BufferedOutputStream(socket.getOutputStream())
+                    )
+                    return
+                }
+
+                while (true) {
+                    val header = reader.readLine() ?: break
+                    if (header.isEmpty()) break
+                }
+
+                val output = BufferedOutputStream(socket.getOutputStream())
 
                 output.write(
                     ("HTTP/1.1 200 OK\r\n" +
-                    "Cache-Control: no-cache, no-store\r\n" +
-                    "Pragma: no-cache\r\n" +
-                    "Connection: close\r\n" +
-                    "Content-Type: multipart/x-mixed-replace; boundary=frame\r\n\r\n")
+                     "Cache-Control: no-cache, no-store\r\n" +
+                     "Pragma: no-cache\r\n" +
+                     "Connection: close\r\n" +
+                     "Content-Type: multipart/x-mixed-replace; boundary=frame\r\n\r\n")
                         .toByteArray()
                 )
                 output.flush()
 
                 var lastVersion = -1L
 
-                while (running.get() && !client.isClosed) {
+                while (running.get() && !socket.isClosed) {
                     val version = frameVersion.get()
 
                     if (version != lastVersion) {
@@ -89,13 +156,13 @@ class MjpegServer(
                     }
                 }
             } catch (_: Exception) {
-                // Client disconnected.
+                // Client disconnected or request timed out.
             }
         }
     }
 
     fun stop() {
-        running.set(false)
+        if (!running.getAndSet(false)) return
 
         try {
             serverSocket?.close()
@@ -103,6 +170,19 @@ class MjpegServer(
         }
 
         serverSocket = null
+
+        synchronized(clientSockets) {
+            clientSockets.forEach {
+                try {
+                    it.close()
+                } catch (_: Exception) {
+                }
+            }
+            clientSockets.clear()
+        }
+
+        clients.shutdownNow()
+        latestFrame = null
     }
 
     fun isRunning(): Boolean = running.get()
