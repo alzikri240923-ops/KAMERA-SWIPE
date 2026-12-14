@@ -523,9 +523,6 @@ Developer Afdal 2026
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 .isAllCaps = true
 
-            dialog.findViewById<TextView>(
-                android.R.id.alertTitle
-            )?.setTextColor(green)
         }
 
         dialog.show()
