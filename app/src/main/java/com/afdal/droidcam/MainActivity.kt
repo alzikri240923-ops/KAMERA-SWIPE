@@ -637,6 +637,11 @@ Developer Afdal 2026
         }
     }
 
+    override fun onStop() {
+        stopStreaming()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         stopStreaming()
         cameraProvider?.unbindAll()
