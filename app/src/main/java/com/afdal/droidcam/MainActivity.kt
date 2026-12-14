@@ -506,11 +506,29 @@ Developer Afdal 2026
             )
         }
 
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("DROIDCAM • PANDUAN")
             .setView(scroll)
             .setPositiveButton("MENGERTI", null)
-            .show()
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawableResource(
+                android.R.color.black
+            )
+
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setTextColor(green)
+
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .isAllCaps = true
+
+            dialog.findViewById<TextView>(
+                android.R.id.alertTitle
+            )?.setTextColor(green)
+        }
+
+        dialog.show()
     }
 
     private fun startCamera() {
