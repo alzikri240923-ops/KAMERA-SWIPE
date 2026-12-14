@@ -1,6 +1,7 @@
 package com.afdal.droidcam
 
 import android.Manifest
+import android.app.AlertDialog
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -163,7 +164,6 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), 0, 0, 0)
         }
-        brand.addView(makeText("AFDAL", 12f, muted, true))
         brand.addView(makeText("DROIDCAM", 22f, white, true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
 
@@ -351,9 +351,28 @@ class MainActivity : ComponentActivity() {
         )
         addCard(root, networkCard)
 
+        // USER GUIDE
+        val guideCard = makeCard()
+        guideCard.addView(makeText("PANDUAN PENGGUNAAN", 13f, green, true))
+        addSpace(guideCard, 8)
+        guideCard.addView(
+            makeText(
+                "Pelajari cara menghubungkan kamera HP ke laptop dan menggunakan OBS Virtual Camera.",
+                12f,
+                muted
+            )
+        )
+        addSpace(guideCard, 12)
+        guideCard.addView(
+            makeButton("BUKA PANDUAN LENGKAP  →", true) {
+                showGuide()
+            }
+        )
+        addCard(root, guideCard, 14)
+
         addSpace(root, 10)
         val footer = makeText(
-            "SIMPLE  •  POWERFUL  •  WIRELESS\nDeveloped by Afdal Zikri",
+            "SIMPLE  •  POWERFUL  •  WIRELESS\nDeveloper Afdal 2026",
             11f,
             muted
         ).apply {
@@ -381,6 +400,117 @@ class MainActivity : ComponentActivity() {
         } else {
             permissionLauncher.launch(Manifest.permission.CAMERA)
         }
+    }
+
+
+    private fun showGuide() {
+        val guide = """
+DROIDCAM — PANDUAN LENGKAP
+
+A. PERSIAPAN
+1. Instal dan buka DroidCam di HP.
+2. Izinkan akses kamera ketika diminta.
+3. Pastikan preview kamera tampil.
+4. HP dan laptop harus terhubung ke jaringan lokal yang sama.
+
+B. MENGHUBUNGKAN HP KE LAPTOP
+1. Jika memakai hotspot HP:
+   - Aktifkan hotspot di HP.
+   - Hubungkan laptop ke hotspot HP tersebut.
+   - Biarkan DroidCam tetap terbuka di HP.
+
+2. Jika memakai Wi-Fi router:
+   - Hubungkan HP dan laptop ke Wi-Fi yang sama.
+   - Pastikan keduanya berada di jaringan lokal yang saling dapat berkomunikasi.
+
+3. Kembali ke DroidCam.
+4. Tekan MULAI STREAM.
+5. Lihat alamat yang muncul pada bagian LAPTOP CONNECTION.
+   Contoh: http://192.168.1.10:8080
+6. Ketik alamat tersebut di browser laptop.
+7. Jika video tampil, koneksi kamera berhasil.
+
+PENTING:
+Alamat IP contoh di atas bukan alamat tetap.
+Gunakan alamat yang benar-benar muncul di DroidCam.
+Jangan menutup aplikasi atau menghentikan stream saat digunakan.
+
+C. MENGGUNAKAN OBS STUDIO
+1. Instal OBS Studio di laptop dari situs resmi:
+   https://obsproject.com/
+2. Buka OBS Studio.
+3. Buat scene baru.
+4. Pada Sources, tekan tombol +.
+5. Pilih Browser.
+6. Beri nama DroidCam HP.
+7. Masukkan alamat stream dari DroidCam pada kolom URL.
+8. Atur ukuran tampilan, misalnya 1280 x 720.
+9. Tekan OK.
+10. Pastikan gambar kamera HP muncul di preview OBS.
+
+Jika Browser Source tidak menampilkan video:
+- Pastikan stream DroidCam masih aktif.
+- Tes alamatnya kembali di browser laptop.
+- Periksa firewall laptop dan jaringan Wi-Fi.
+- Pastikan jaringan tidak mengaktifkan client isolation.
+
+D. AGAR BISA DIPAKAI DI APLIKASI LAIN
+1. Pastikan gambar DroidCam sudah tampil di OBS.
+2. Di OBS, buka menu Controls.
+3. Klik Start Virtual Camera.
+4. Buka aplikasi tujuan, misalnya Zoom atau aplikasi meeting.
+5. Masuk ke pengaturan Video atau Camera.
+6. Pilih OBS Virtual Camera sebagai perangkat kamera.
+7. Lihat preview kamera di aplikasi tersebut.
+
+CATATAN:
+OBS Virtual Camera adalah perangkat kamera virtual di laptop.
+Jadi aplikasi tujuan harus mendukung pemilihan kamera virtual.
+Browser yang hanya membuka alamat stream belum otomatis
+membuat kamera HP menjadi kamera sistem.
+
+E. JIKA TIDAK TERHUBUNG
+- Pastikan HP dan laptop berada pada jaringan yang sama.
+- Periksa alamat IP di DroidCam.
+- Pastikan tombol stream menunjukkan kondisi aktif.
+- Coba matikan sementara VPN pada kedua perangkat.
+- Periksa izin jaringan dan firewall laptop.
+- Coba hentikan lalu mulai kembali stream.
+- Jika hotspot HP tidak mengizinkan komunikasi antarperangkat,
+  gunakan jaringan Wi-Fi lain yang mendukung komunikasi lokal.
+
+F. MENGHENTIKAN PENGGUNAAN
+1. Matikan Virtual Camera di OBS jika sudah selesai.
+2. Hentikan stream di DroidCam.
+3. Tutup OBS jika tidak digunakan.
+
+DROIDCAM
+Developer Afdal 2026
+        """.trimIndent()
+
+        val content = TextView(this).apply {
+            text = guide
+            textSize = 14f
+            setTextColor(white)
+            setLineSpacing(dp(5).toFloat(), 1f)
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+        }
+
+        val scroll = ScrollView(this).apply {
+            addView(
+                content,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("DROIDCAM • PANDUAN")
+            .setView(scroll)
+            .setPositiveButton("MENGERTI", null)
+            .show()
     }
 
     private fun startCamera() {
