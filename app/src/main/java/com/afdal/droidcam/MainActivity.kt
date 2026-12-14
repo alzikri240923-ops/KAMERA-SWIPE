@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
     private var cameraProvider: ProcessCameraProvider? = null
     private var useFrontCamera = false
     private var streaming = false
+    private var startingStreaming = false
     private var server: MjpegServer? = null
     private var streamToken: String? = null
 
@@ -289,7 +290,11 @@ class MainActivity : ComponentActivity() {
         )
 
         streamButton = makeButton("▶  MULAI STREAM", true) {
-            if (streaming) stopStreaming() else startStreaming()
+            if (streaming || startingStreaming) {
+                stopStreaming()
+            } else {
+                startStreaming()
+            }
         }
 
         actionRow.addView(
@@ -586,29 +591,62 @@ Developer Afdal 2026
     }
 
     private fun startStreaming() {
+        if (streaming || startingStreaming) return
+
+        val token = UUID.randomUUID().toString().replace("-", "")
+        val newServer = MjpegServer(
+            port = 8080,
+            accessToken = token
+        )
+
+        startingStreaming = true
+        streaming = false
+        server = newServer
+        streamToken = token
+
+        addressText.text = "Menyiapkan alamat kamera..."
+        statusText.text = "Sedang menyiapkan server lokal..."
+        streamButton.text = "✕  BATALKAN"
+
         try {
-            val token = UUID.randomUUID().toString().replace("-", "")
-            val newServer = MjpegServer(
-                port = 8080,
-                accessToken = token
-            )
+            newServer.start { started, error ->
+                runOnUiThread {
+                    if (server !== newServer) return@runOnUiThread
 
-            newServer.start()
-            server = newServer
-            streamToken = token
-            streaming = true
+                    if (started) {
+                        if (!startingStreaming) return@runOnUiThread
 
-            val ip = getLocalIpAddress()
-            addressText.text = "http://$ip:8080/?token=$token"
-            statusText.text = "Streaming lokal aktif • Akses terlindungi"
-            streamButton.text = "■  HENTIKAN STREAM"
+                        startingStreaming = false
+                        streaming = true
+
+                        val ip = getLocalIpAddress()
+                        addressText.text = "http://$ip:8080/?token=$token"
+                        statusText.text =
+                            "Streaming lokal aktif • Akses terlindungi"
+                        streamButton.text = "■  HENTIKAN STREAM"
+                    } else {
+                        if (!startingStreaming && !streaming) {
+                            return@runOnUiThread
+                        }
+
+                        stopStreaming()
+                        statusText.text =
+                            "Gagal memulai server: ${error ?: "Kesalahan tidak diketahui"}"
+                    }
+                }
+            }
         } catch (e: Exception) {
-            statusText.text = "Gagal memulai: ${e.message}"
+            if (server === newServer) {
+                stopStreaming()
+                statusText.text = "Gagal memulai: ${e.message}"
+            }
         }
     }
 
     private fun stopStreaming() {
+        startingStreaming = false
         streaming = false
+
         server?.stop()
         server = null
         streamToken = null

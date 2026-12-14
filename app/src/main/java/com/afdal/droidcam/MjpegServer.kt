@@ -31,8 +31,11 @@ class MjpegServer(
     @Volatile
     private var latestFrame: ByteArray? = null
 
-    fun start() {
-        if (!running.compareAndSet(false, true)) return
+    fun start(onStarted: (Boolean, String?) -> Unit = { _, _ -> }) {
+        if (!running.compareAndSet(false, true)) {
+            onStarted(false, "Server sudah pernah dimulai.")
+            return
+        }
 
         Thread {
             try {
@@ -40,6 +43,22 @@ class MjpegServer(
                 serverSocket = socket
                 socket.reuseAddress = true
                 socket.bind(InetSocketAddress("0.0.0.0", port))
+
+                if (!running.get() || socket.isClosed) {
+                    try {
+                        socket.close()
+                    } catch (_: Exception) {
+                    }
+
+                    if (serverSocket === socket) {
+                        serverSocket = null
+                    }
+
+                    onStarted(false, "Server dihentikan sebelum siap.")
+                    return@Thread
+                }
+
+                onStarted(true, null)
 
                 while (running.get()) {
                     val client = socket.accept()
@@ -49,18 +68,46 @@ class MjpegServer(
                         continue
                     }
 
-                    clientSockets.add(client)
-                    clients.execute {
-                        try {
-                            handleClient(client)
-                        } finally {
-                            clientSockets.remove(client)
+                    synchronized(clientSockets) {
+                        if (!running.get()) {
+                            try {
+                                client.close()
+                            } catch (_: Exception) {
+                            }
                             permits.release()
+                        } else {
+                            clientSockets.add(client)
+
+                            try {
+                                clients.execute {
+                                    try {
+                                        handleClient(client)
+                                    } finally {
+                                        synchronized(clientSockets) {
+                                            clientSockets.remove(client)
+                                        }
+                                        permits.release()
+                                    }
+                                }
+                            } catch (_: java.util.concurrent.RejectedExecutionException) {
+                                clientSockets.remove(client)
+                                try {
+                                    client.close()
+                                } catch (_: Exception) {
+                                }
+                                permits.release()
+                            }
                         }
                     }
                 }
-            } catch (_: Exception) {
-                if (running.get()) stop()
+            } catch (e: Exception) {
+                val message = e.message ?: "Kesalahan server tidak diketahui."
+                val wasRunning = running.get()
+                stop()
+
+                if (wasRunning) {
+                    onStarted(false, message)
+                }
             }
         }.apply {
             name = "DroidCam-MJPEG"
@@ -162,7 +209,7 @@ class MjpegServer(
     }
 
     fun stop() {
-        if (!running.getAndSet(false)) return
+        running.set(false)
 
         try {
             serverSocket?.close()
